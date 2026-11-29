@@ -6,9 +6,10 @@
   "scripts": {
     "dev": "tsx watch server/index.ts",
     "dev:frontend": "vite",
+    "clean": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true });\"",
     "build:frontend": "vite build",
-    "build:server": "tsc -p tsconfig.server.json",
-    "build": "npm run build:frontend && npm run build:server",
+    "build:server": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist/server', { recursive: true, force: true });\" && tsc -p tsconfig.server.json",
+    "build": "npm run clean && npm run build:frontend && npm run build:server",
     "start": "node dist/server/index.js",
     "test": "vitest run --coverage",
     "test:watch": "vitest",
