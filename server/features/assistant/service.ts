@@ -92,6 +92,22 @@ export class AssistantService {
         return generateRuleBasedFallback(request);
       }
 
+      const checkedText = [
+        validated.data.summary,
+        validated.data.situationAnalysis,
+        ...Object.values(validated.data.recommendationExplanations),
+      ].join(' ');
+
+      console.warn(
+        '[AssistantService] Numeric claim contexts:',
+        [...checkedText.matchAll(/\b\d+(?:\.\d+)?\b/g)].map((m) =>
+          checkedText.slice(
+            Math.max(0, m.index! - 35),
+            Math.min(checkedText.length, m.index! + m[0].length + 35)
+          )
+        )
+      );
+
       // Check number firewall
       const firewall = validateNumberFirewall(validated.data, request.planResult);
       if (!firewall.isValid) {
