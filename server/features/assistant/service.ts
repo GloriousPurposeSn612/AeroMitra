@@ -64,6 +64,17 @@ export class AssistantService {
       });
 
       const responseText = String((response as { text?: unknown }).text ?? '');
+
+      const candidate = response.candidates?.[0];
+
+      console.warn('[AssistantService] Gemini diagnostics:', {
+        model: this.modelName,
+        finishReason: candidate?.finishReason ?? 'unknown',
+        responseLength: responseText.length,
+        promptTokens: response.usageMetadata?.promptTokenCount,
+        outputTokens: response.usageMetadata?.candidatesTokenCount,
+      });
+
       if (!responseText) {
         throw new Error('Empty response from Gemini API');
       }
@@ -129,8 +140,8 @@ VERIFIED FACTS PROVIDED BY ENGINE:
 
 RECOMMENDATIONS TO EXPLAIN:
 ${JSON.stringify(
-  recommendations.map((r) => ({ id: r.id, title: r.title, rec: r.recommendation, reason: r.reason }))
-)}
+      recommendations.map((r) => ({ id: r.id, title: r.title, rec: r.recommendation, reason: r.reason }))
+    )}
 
 Respond in valid JSON following the schema.`;
   }
