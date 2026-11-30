@@ -18,22 +18,26 @@ export function sanitizeUserInput(input?: string): string {
 export function validateNumberFirewall(
   aiOutput: AssistantResponse,
   allowedFacts: AssistantRequest['planResult']
-): { isValid: boolean; flaggedNumbers: number[] } {
-  // Collect all permissible numbers from verified inputs
-  const allowedNumbers = new Set<number>([
+) {
+  const allowedNumbers = new Set([
     Math.round(allowedFacts.situation.currentPm25),
     Math.round(allowedFacts.situation.currentPm10),
     Math.round(allowedFacts.situation.bestOutdoorHours.avgPm25),
     Math.round(allowedFacts.situation.worstOutdoorHours.avgPm25),
     allowedFacts.situation.totalPeopleAffected,
-    1, 2, 3, 4, 5, 6, 7, 8, 10, 15, 20, 24, 30, 60, 100, // standard time / counting constants
+    1, 2, 3, 4, 5, 6, 7, 8, 10, 15, 20, 24, 30, 60, 100,
   ]);
 
   if (allowedFacts.impactLedger.totalEstimatedPm25InhaledSavedMicrograms) {
-    allowedNumbers.add(Math.round(allowedFacts.impactLedger.totalEstimatedPm25InhaledSavedMicrograms));
+    allowedNumbers.add(
+      Math.round(allowedFacts.impactLedger.totalEstimatedPm25InhaledSavedMicrograms)
+    );
   }
+
   if (allowedFacts.impactLedger.totalCo2eSavedKgPerWeek) {
-    allowedNumbers.add(Math.round(allowedFacts.impactLedger.totalCo2eSavedKgPerWeek));
+    allowedNumbers.add(
+      Math.round(allowedFacts.impactLedger.totalCo2eSavedKgPerWeek)
+    );
   }
 
   for (const rec of allowedFacts.recommendations) {
@@ -42,28 +46,48 @@ export function validateNumberFirewall(
     }
   }
 
-  // Extract all numbers >= 10 from summary, situation analysis, and explanations
+  // Collect all user-facing AI-generated text.
   const textToCheck = [
     aiOutput.summary,
     aiOutput.situationAnalysis,
     ...Object.values(aiOutput.recommendationExplanations),
+    aiOutput.lifestyleGuidance,
+    ...aiOutput.practicalNextSteps,
+    aiOutput.limitations,
+    aiOutput.disclaimer,
   ].join(' ');
 
-  const numbersFound = textToCheck.match(/\b\d+(\.\d+)?\b/g)?.map(Number) || [];
-  const flagged: number[] = [];
+  // Remove only exact forecast timestamps supplied by the trusted engine.
+  const verifiedTimestamps = [
+    allowedFacts.situation.bestOutdoorHours.start,
+    allowedFacts.situation.bestOutdoorHours.end,
+    allowedFacts.situation.worstOutdoorHours.start,
+    allowedFacts.situation.worstOutdoorHours.end,
+  ].filter(Boolean);
+
+  let textWithoutVerifiedTimestamps = textToCheck;
+
+  for (const timestamp of verifiedTimestamps) {
+    textWithoutVerifiedTimestamps =
+      textWithoutVerifiedTimestamps.split(timestamp).join(' ');
+  }
+
+  // Extract remaining numerical claims.
+  const numbersFound =
+    textWithoutVerifiedTimestamps.match(/\b\d+(\.\d+)?\b/g)?.map(Number) || [];
+
+  const flagged = [];
 
   for (const num of numbersFound) {
     const rounded = Math.round(num);
-    // If number is large (e.g. AQI, pollution claims, percentages > 10) and not in allowed numbers:
+
     if (rounded > 10 && !allowedNumbers.has(rounded)) {
-      // Allow standard clock hours / simple integers
       flagged.push(rounded);
     }
   }
 
-  // If there are multiple unverified numbers, consider firewall breached
   return {
-    isValid: flagged.length <= 2, // Allow small tolerance for innocuous phrasing
+    isValid: flagged.length <= 2,
     flaggedNumbers: flagged,
   };
 }
